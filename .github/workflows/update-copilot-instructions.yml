@@ -1,0 +1,118 @@
+name: Check Copilot Instructions Update Need
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'msu-nobet.bas'
+      - '.github/copilot-instructions.md'
+
+jobs:
+  check-instructions:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Check if instructions update needed
+        id: check
+        run: |
+          # Copilot instructions son değişiklik tarihini al
+          INSTRUCTIONS_FILE=".github/copilot-instructions.md"
+          
+          if [ -f "$INSTRUCTIONS_FILE" ]; then
+            INSTRUCTIONS_AGE=$(( ($(date +%s) - $(git log -1 --format=%ct "$INSTRUCTIONS_FILE" 2>/dev/null || echo 0)) / 86400 ))
+          else
+            INSTRUCTIONS_AGE=999
+          fi
+          
+          # Son 5 commit'te msu-nobet.bas'ta değişiklik var mı?
+          CHANGED_LINES=$(git diff --stat HEAD~5..HEAD -- msu-nobet.bas 2>/dev/null | tail -n 1 | grep -oP '\d+(?= insertion)' || echo 0)
+          
+          echo "Instructions age: $INSTRUCTIONS_AGE days"
+          echo "Changed lines in last 5 commits: $CHANGED_LINES"
+          
+          # Güncelleme gerekli mi?
+          if [ $CHANGED_LINES -ge 50 ] || [ $INSTRUCTIONS_AGE -gt 14 ]; then
+            echo "UPDATE_NEEDED=true" >> $GITHUB_OUTPUT
+            echo "REASON=Changed lines: $CHANGED_LINES, Age: $INSTRUCTIONS_AGE days" >> $GITHUB_OUTPUT
+          else
+            echo "UPDATE_NEEDED=false" >> $GITHUB_OUTPUT
+          fi
+      
+      - name: Create issue if update needed
+        if: steps.check.outputs.UPDATE_NEEDED == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // Mevcut açık issue var mı kontrol et
+            const { data: existingIssues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'copilot-instructions'
+            });
+            
+            if (existingIssues.length === 0) {
+              // Yeni issue oluştur
+              const issueBody = `
+## 🤖 Copilot Instructions Güncellenmeli
+
+**Sebep:** ${{ steps.check.outputs.REASON }}
+
+### Güncelleme Adımları
+
+1. **VS Code'da Aç:**
+   - \`Ctrl+Shift+P\` → \`Tasks: Run Task\`
+   - \`🤖 Update Copilot Instructions\` seç
+
+2. **Manuel Güncelleme:**
+   \`\`\`bash
+   # Son değişiklikleri incele
+   git log --oneline -20 --pretty=format:"%h %ad %s" --date=short
+   
+   # Copilot'a güncelleme talimatı ver
+   @workspace .github/prompts/update-instructions.prompt.md dosyasındaki 
+   talimatlara göre copilot-instructions.md'yi güncelle
+   \`\`\`
+
+3. **Güncellenecek Bölümler:**
+   - [ ] Son güncelleme tarihi
+   - [ ] Yeni formlar/fonksiyonlar (varsa)
+   - [ ] Satır numaraları
+   - [ ] Yaygın sorunlar (yeni bug fix'ler)
+   - [ ] Kod standartları (değişiklik varsa)
+
+### Commit Mesajı
+\`\`\`
+📝 docs: Copilot instructions güncellendi
+\`\`\`
+
+---
+**🔗 Kaynak:** \`.github/prompts/update-instructions.prompt.md\`
+              `;
+              
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: '🤖 Copilot Instructions Güncellenmeli',
+                body: issueBody,
+                labels: ['copilot-instructions', 'documentation', 'enhancement']
+              });
+              
+              console.log('✅ Issue created successfully');
+            } else {
+              console.log('ℹ️ Open issue already exists, skipping creation');
+            }
+      
+      - name: Log result
+        run: |
+          if [ "${{ steps.check.outputs.UPDATE_NEEDED }}" == "true" ]; then
+            echo "⚠️  Copilot instructions güncellenmeli!"
+            echo "📋 Sebep: ${{ steps.check.outputs.REASON }}"
+          else
+            echo "✅ Copilot instructions güncel"
+          fi

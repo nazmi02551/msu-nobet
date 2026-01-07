@@ -1,0 +1,255 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "🤖 Update Copilot Instructions",
+      "type": "shell",
+      "command": "code",
+      "args": [
+        "--open-url",
+        "vscode://github.copilot.chat?prompt=@workspace%20.github/prompts/update-instructions.prompt.md%20dosyas%C4%B1ndaki%20talimatlara%20g%C3%B6re%20copilot-instructions.md%27yi%20g%C3%BCncelle"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🔍 Check Instructions Age",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$file = '.github/copilot-instructions.md'; if (Test-Path $file) { $days = (New-TimeSpan -Start (Get-Item $file).LastWriteTime -End (Get-Date)).Days; $color = if($days -gt 30){'Red'}elseif($days -gt 14){'Yellow'}else{'Green'}; Write-Host \"📅 Copilot Instructions son güncelleme: $days gün önce\" -ForegroundColor $color; if($days -gt 14){Write-Host \"⚠️  Güncelleme önerilir: Tasks → 🤖 Update Copilot Instructions\" -ForegroundColor Yellow} } else { Write-Host \"❌ .github/copilot-instructions.md bulunamadı\" -ForegroundColor Red }"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "📊 VBA File Stats",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$file = 'msu-nobet.bas'; if (Test-Path $file) { $lines = (Get-Content $file).Count; $forms = (Select-String -Path $file -Pattern 'Private Sub Form_.*_Yap\\(\\)' -AllMatches).Matches.Count; $subs = (Select-String -Path $file -Pattern '^(Private|Public) Sub' -AllMatches).Matches.Count; $funcs = (Select-String -Path $file -Pattern '^(Private|Public) Function' -AllMatches).Matches.Count; Write-Host \"📄 msu-nobet.bas\" -ForegroundColor Cyan; Write-Host \"  └─ Toplam Satır: $lines\" -ForegroundColor White; Write-Host \"  └─ Form Fonksiyonları: $forms\" -ForegroundColor Green; Write-Host \"  └─ Sub Fonksiyonları: $subs\" -ForegroundColor Yellow; Write-Host \"  └─ Function Fonksiyonları: $funcs\" -ForegroundColor Magenta } else { Write-Host \"❌ msu-nobet.bas bulunamadı\" -ForegroundColor Red }"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "📝 Recent Changes Summary",
+      "type": "shell",
+      "command": "git",
+      "args": [
+        "log",
+        "--oneline",
+        "-20",
+        "--pretty=format:%C(yellow)%h%Creset %C(cyan)%ad%Creset %s",
+        "--date=short"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🔧 Setup Git Hooks",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$hookFile = '.git/hooks/pre-commit'; $hookContent = @'\n#!/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File\n\n# ========================================\n# MSU Nobet - Tam Otomatik Pre-Commit Hook\n# ========================================\n\nWrite-Host \"`n Pre-commit kontrolleri basliyor...\" -ForegroundColor Cyan\n\n# 0. VBA SYNTAX SCAN (CRITICAL varsa commit'i durdur)\nif (Test-Path \"scripts\\syntax-scan.ps1\") {\n    Write-Host \" VBA syntax scan calisiyor...\" -ForegroundColor Yellow\n    & \".\\scripts\\syntax-scan.ps1\" | Out-Null\n    if ($LASTEXITCODE -ne 0) {\n        Write-Host \"❌ VBA syntax scan CRITICAL buldu. .github\\SYNTAX-SCAN.md raporunu duzeltip tekrar deneyin.\" -ForegroundColor Red\n        exit 1\n    }\n} else {\n    Write-Host \"  Syntax scan scripti bulunamadi (scripts\\syntax-scan.ps1)\" -ForegroundColor Yellow\n}\n\n# 1. FONKSIYON INDEKSINI GUNCELLE (OTOMATIK)\nif (Test-Path \"scripts\\generate-function-index.ps1\") {\n    Write-Host \" Fonksiyon indeksi guncelleniyor...\" -ForegroundColor Yellow\n    & \".\\scripts\\generate-function-index.ps1\" 2>$null | Out-Null\n    git diff --quiet .github\\FUNCTION-INDEX.md 2>$null\n    if ($LASTEXITCODE -ne 0) {\n        Write-Host \" Fonksiyon indeksi guncellendi ve commit'e eklendi\" -ForegroundColor Green\n        git add .github\\FUNCTION-INDEX.md 2>$null\n    } else {\n        Write-Host \"ℹ  Fonksiyon indeksinde degisiklik yok\" -ForegroundColor Gray\n    }\n} else {\n    Write-Host \"  Indeks scripti bulunamadi (scripts\\generate-function-index.ps1)\" -ForegroundColor Yellow\n}\n\n# 1b. KAPSAMLI INDEKS (OTOMATIK)\nif (Test-Path \"scripts\\generate-comprehensive-index.ps1\") {\n    Write-Host \" Kapsamli indeks guncelleniyor...\" -ForegroundColor Yellow\n    & \".\\scripts\\generate-comprehensive-index.ps1\" 2>$null | Out-Null\n    git diff --quiet .github\\COMPREHENSIVE-INDEX.md 2>$null\n    if ($LASTEXITCODE -ne 0) {\n        Write-Host \" Kapsamli indeks guncellendi ve commit'e eklendi\" -ForegroundColor Green\n        git add .github\\COMPREHENSIVE-INDEX.md 2>$null\n    } else {\n        Write-Host \"ℹ  Kapsamli indekste degisiklik yok\" -ForegroundColor Gray\n    }\n} else {\n    Write-Host \"  Kapsamli indeks scripti bulunamadi (scripts\\generate-comprehensive-index.ps1)\" -ForegroundColor Yellow\n}\n\n# 2. COPILOT INSTRUCTIONS YASINI KONTROL ET (UYARI)\n$instructionsFile = \".github/copilot-instructions.md\"\nif (Test-Path $instructionsFile) {\n    $lastUpdate = (Get-Item $instructionsFile).LastWriteTime\n    $daysSince = (New-TimeSpan -Start $lastUpdate -End (Get-Date)).Days\n\n    if ($daysSince -gt 30) {\n        Write-Host \"`n  DIKKAT: Copilot instructions $daysSince gun once guncellendi!\" -ForegroundColor Red\n        Write-Host \" Guncelleme icin: Ctrl+Shift+P  Tasks   Update Copilot Instructions\" -ForegroundColor Yellow\n    } elseif ($daysSince -gt 14) {\n        Write-Host \"`n  Copilot instructions $daysSince gun once guncellendi\" -ForegroundColor Yellow\n        Write-Host \" Yakinда guncelleme gerekebilir\" -ForegroundColor Cyan\n    } else {\n        Write-Host \" Copilot instructions guncel ($daysSince gun once)\" -ForegroundColor Green\n    }\n} else {\n    Write-Host \"  Copilot instructions bulunamadi\" -ForegroundColor Yellow\n}\n\nWrite-Host \"`n Pre-commit kontrolleri tamamlandi`n\" -ForegroundColor Green\nexit 0\n'@; New-Item -Path $hookFile -ItemType File -Force | Out-Null; Set-Content -Path $hookFile -Value $hookContent -Encoding UTF8; Write-Host \"✅ Git pre-commit hook oluşturuldu: $hookFile\" -ForegroundColor Green; Write-Host \"📋 Hook içeriği:\" -ForegroundColor Cyan; Get-Content $hookFile"
+      ],
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "📑 Generate Function Index",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\generate-function-index.ps1"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "📚 Generate Comprehensive Index",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\generate-comprehensive-index.ps1"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🔎 VBA Syntax Scan",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\syntax-scan.ps1"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🔗 VBA Consistency Check",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\vba-consistency-check.ps1"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🚀 ALL-IN-ONE: Commit Helper",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Write-Host '`n🚀 ALL-IN-ONE COMMIT HELPER' -ForegroundColor Green -BackgroundColor Black; Write-Host '═══════════════════════════════════════`n' -ForegroundColor Cyan; Write-Host '🔎 1. Running VBA syntax scan...' -ForegroundColor Yellow; if (Test-Path '.\\scripts\\syntax-scan.ps1') { & '.\\scripts\\syntax-scan.ps1' | Out-Null; if ($LASTEXITCODE -ne 0) { Write-Host '`n❌ Syntax scan failed. Fix findings in .github\\SYNTAX-SCAN.md then retry.' -ForegroundColor Red; exit 1 } Write-Host '✅ Syntax scan passed`n' -ForegroundColor Green } else { Write-Host '⚠️  scripts\\syntax-scan.ps1 not found, skipping scan' -ForegroundColor Yellow }; Write-Host '📊 2. Generating comprehensive index...' -ForegroundColor Yellow; if (Test-Path '.\\scripts\\generate-comprehensive-index.ps1') { & '.\\scripts\\generate-comprehensive-index.ps1' | Out-Null; Write-Host '✅ Comprehensive index updated`n' -ForegroundColor Green } else { Write-Host '⚠️  generate-comprehensive-index.ps1 not found' -ForegroundColor Yellow }; Write-Host '📑 3. Generating function index...' -ForegroundColor Yellow; if (Test-Path '.\\scripts\\generate-function-index.ps1') { & '.\\scripts\\generate-function-index.ps1' | Out-Null; Write-Host '✅ Function index updated`n' -ForegroundColor Green } else { Write-Host '⚠️  generate-function-index.ps1 not found' -ForegroundColor Yellow }; Write-Host '📝 4. Staging changes...' -ForegroundColor Yellow; git add .; $status = git status --porcelain; if ($status) { Write-Host '✅ Files staged:' -ForegroundColor Green; $status | ForEach-Object { Write-Host \"   $_\" -ForegroundColor Gray }; Write-Host '`n💬 5. Commit message (örnek: fix: tarih formatı)' -ForegroundColor Yellow; $msg = Read-Host 'Commit mesajı'; if ($msg) { git commit -m \"$msg\"; Write-Host '`n✅ Committed successfully!' -ForegroundColor Green; Write-Host '`n📤 Push yapmak ister misin? (y/n)' -ForegroundColor Yellow; $push = Read-Host; if ($push -eq 'y') { git push; Write-Host '`n✅ Pushed to remote!' -ForegroundColor Green } else { Write-Host '`nℹ️  Push atlandı. Manuel yapmak için: git push' -ForegroundColor Cyan } } else { Write-Host '`n⚠️  Commit mesajı boş, işlem iptal edildi' -ForegroundColor Red } } else { Write-Host '`nℹ️  Değişiklik yok, commit edilecek bir şey yok' -ForegroundColor Cyan }"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "📦 Merge Modules",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\merge-modules.ps1"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "🔀 Split Modules",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "scripts\\split-modules.ps1"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": true,
+        "panel": "shared"
+      }
+    }
+  ]
+}

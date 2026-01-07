@@ -1,0 +1,54 @@
+' ============================================================================================
+' YARDIMCI FONKSİYONLAR: RESMİ TATİLLER YÖNETİMİ
+' ============================================================================================
+Public Sub Resmi_Tatiller_Yeni_Yil_Kopyala(hedefYil As Integer)
+    ' Yıllık tatilleri (YillikMi=-1) otomatik olarak yeni yıla kopyalar
+    ' Kullanım: Resmi_Tatiller_Yeni_Yil_Kopyala 2027
+    On Error GoTo Err_Handle
+    Dim db As DAO.Database, rs As DAO.Recordset
+    Dim yeniTarih As Date, eklenecekSayisi As Integer
+    Set db = CurrentDb
+    
+    Debug.Print "Resmi tatiller " & hedefYil & " yılına kopyalanıyor..."
+    
+    ' Yıllık tatilleri seç (YillikMi=-1)
+    Set rs = db.OpenRecordset("SELECT TatilAdi, TatilTarihi, Aciklama FROM tblResmiTatiller WHERE YillikMi=-1 AND Aktif=-1")
+    
+    eklenecekSayisi = 0
+    Do While Not rs.EOF
+        ' Hedef yıl için tarih oluştur (ay ve gün aynı)
+        yeniTarih = DateSerial(hedefYil, Month(rs!TatilTarihi), Day(rs!TatilTarihi))
+        
+        ' Zaten var mı kontrol et
+        Dim rsCheck As DAO.Recordset
+        Set rsCheck = db.OpenRecordset("SELECT TatilID FROM tblResmiTatiller WHERE TatilTarihi='" & Format(yeniTarih, "mm\/dd\/yyyy") & "'")
+        
+        If rsCheck.EOF Then
+            ' Yeni kayıt ekle
+            db.Execute "INSERT INTO tblResmiTatiller (TatilAdi, TatilTarihi, YillikMi, Aktif, Aciklama) " & _
+                       "VALUES ('" & Replace(rs!TatilAdi, "'", "''") & "', '" & Format(yeniTarih, "mm\/dd\/yyyy") & "', -1, -1, " & _
+                       "'Otomatik kopyalandı: " & Format(Date, "dd/mm/yyyy") & "')"
+            eklenecekSayisi = eklenecekSayisi + 1
+            Debug.Print "  ✓ " & rs!TatilAdi & " - " & Format(yeniTarih, "dd/mm/yyyy")
+        End If
+        
+        rsCheck.Close
+        Set rsCheck = Nothing
+        rs.MoveNext
+    Loop
+    
+    rs.Close
+    Set rs = Nothing
+    Set db = Nothing
+    
+    MsgBox eklenecekSayisi & " yıllık tatil " & hedefYil & " yılına kopyalandı!", vbInformation, "Resmi Tatiller"
+    Debug.Print "✅ " & eklenecekSayisi & " tatil kopyalandı"
+    Exit Sub
+    
+Err_Handle:
+    Debug.Print "❌ Hata: " & Err.Description
+    MsgBox "Hata: " & Err.Description, vbCritical
+    On Error Resume Next
+    If Not rs Is Nothing Then rs.Close: Set rs = Nothing
+    Set db = Nothing
+End Sub
